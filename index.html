@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>2025 Tax Return — Independent Review</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="data.js"></script>
+<style>
+  :root {
+    --bg:#0b1220; --panel:#121a2e; --panel2:#0e162a; --ink:#e8edf6; --muted:#94a3b8;
+    --accent:#5eead4; --accent2:#60a5fa; --warn:#fbbf24; --bad:#f87171; --good:#4ade80;
+    --border:#1f2a44;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  header{padding:24px 32px;border-bottom:1px solid var(--border);}
+  header h1{margin:0;font-size:22px;font-weight:600;}
+  header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  main{padding:24px 32px;display:grid;grid-template-columns:repeat(12,1fr);gap:16px;max-width:1400px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
+  .card h2{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:0 0 10px}
+  .span-3{grid-column:span 3} .span-4{grid-column:span 4} .span-6{grid-column:span 6} .span-8{grid-column:span 8} .span-12{grid-column:span 12}
+  .big{font-size:26px;font-weight:700}
+  .bigger{font-size:34px;font-weight:700}
+  .bad{color:var(--bad)} .good{color:var(--good)} .warn{color:var(--warn)} .accent{color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:500;padding:8px 0;border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  td{padding:7px 0;border-bottom:1px solid var(--border)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.bold{font-weight:600}
+  .row{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0}
+  .row .lbl{color:var(--muted);font-size:12px}
+  .row .val{font-variant-numeric:tabular-nums;font-size:14px}
+  .delta.good{color:var(--good)} .delta.bad{color:var(--bad)}
+  .chip{display:inline-block;padding:2px 8px;background:#1f2937;border-radius:999px;font-size:10px;color:var(--muted);margin-right:6px;text-transform:uppercase;letter-spacing:.05em}
+  .chip.high{background:rgba(248,113,113,.15);color:var(--bad)}
+  .chip.medium{background:rgba(251,191,36,.15);color:var(--warn)}
+  .chip.low{background:rgba(148,163,184,.15);color:var(--muted)}
+  .chip.good{background:rgba(74,222,128,.15);color:var(--good)}
+  canvas{max-height:280px}
+  .scenario-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;position:relative}
+  .scenario-card.best{border-color:var(--good);box-shadow:0 0 0 1px var(--good)}
+  .scenario-card.filed{border-color:var(--warn)}
+  .scenario-card h3{margin:0 0 6px;font-size:14px}
+  .scenario-card .amt{font-size:26px;font-weight:700;margin:8px 0;font-variant-numeric:tabular-nums}
+  .scenario-card .sub{font-size:11px;color:var(--muted);margin-bottom:10px}
+  .scenario-card .delta{font-size:12px;font-weight:600}
+  .scenario-card ul{margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--muted);line-height:1.5}
+  .scenarios-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .flag{padding:10px 14px;border-left:3px solid var(--border);margin:8px 0;background:var(--panel2);border-radius:0 6px 6px 0;font-size:13px;line-height:1.5}
+  .flag.high{border-left-color:var(--bad)}
+  .flag.medium{border-left-color:var(--warn)}
+  .flag.low{border-left-color:var(--muted)}
+  .tab{padding:8px 16px;border-radius:8px 8px 0 0;cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--muted);font-size:13px;display:inline-block;margin-right:4px}
+  .tab.active{background:var(--panel);color:var(--ink);border-bottom:1px solid var(--panel)}
+  .tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:0;flex-wrap:wrap}
+  .panel{padding:16px 0}
+  .panel.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>2025 Tax Return — Independent Review</h1>
+  <div class="sub">MFJ household, CA resident · Comparison vs. CPA-filed return · Computed <span id="date-stamp"></span></div>
+</header>
+<main>
+
+  <!-- HEADLINE: CPA's number vs optimal -->
+  <div class="card span-12">
+    <h2>Bottom line</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px">
+      <div>
+        <div class="row"><span class="lbl">CPA filed — total owed</span></div>
+        <div class="bigger bad" id="cpa-actual">—</div>
+        <div class="row"><span class="lbl">Federal $132,910 + CA $45,070 + penalties</span></div>
+      </div>
+      <div>
+        <div class="row"><span class="lbl">My optimal recommendation</span></div>
+        <div class="bigger good" id="optimal-amt">—</div>
+        <div class="row"><span class="lbl" id="optimal-label">—</span></div>
+      </div>
+      <div>
+        <div class="row"><span class="lbl">Potential savings (ask CPA to amend)</span></div>
+        <div class="bigger accent" id="savings-amt">—</div>
+        <div class="row"><span class="lbl">No risk, no position change — just fix CA itemize oversight</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENARIOS -->
+  <div class="card span-12">
+    <h2>Scenario comparison</h2>
+    <div class="scenarios-grid" id="scenarios"></div>
+  </div>
+
+  <!-- CHART -->
+  <div class="card span-6">
+    <h2>Income composition (MFJ, $1.13M AGI)</h2>
+    <canvas id="income-chart"></canvas>
+  </div>
+  <div class="card span-6">
+    <h2>Scenario comparison — total owed</h2>
+    <canvas id="scenario-chart"></canvas>
+  </div>
+
+  <!-- RED FLAGS -->
+  <div class="card span-12">
+    <h2>🚩 Red flags in the CPA's return</h2>
+    <div id="red-flags"></div>
+  </div>
+
+  <!-- LINE BY LINE COMPARISON -->
+  <div class="card span-12">
+    <h2>Line-by-line comparison</h2>
+    <div class="tabs">
+      <div class="tab active" data-target="p-cpa">CPA as-filed</div>
+      <div class="tab" data-target="p-hybrid">Hybrid (recommended)</div>
+      <div class="tab" data-target="p-conservative">Conservative §280A</div>
+      <div class="tab" data-target="p-mfs">MFS alternative</div>
+    </div>
+    <div class="panel" id="p-cpa"></div>
+    <div class="panel hidden" id="p-hybrid"></div>
+    <div class="panel hidden" id="p-conservative"></div>
+    <div class="panel hidden" id="p-mfs"></div>
+  </div>
+
+  <!-- ESTIMATED PAYMENTS WARNING -->
+  <div class="card span-12">
+    <h2>⚠ Recurring issue: no estimated tax payments</h2>
+    <div id="est-payments"></div>
+  </div>
+
+</main>
+
+<script>
+document.getElementById('date-stamp').textContent = new Date().toLocaleDateString();
+const fmt = n => n==null?'—':(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString();
+
+Promise.resolve(window.__TAX_DATA__).then(S => {
+  const cpa = S.cpa_filed_actual;
+  const cpaAsFiled = S.cpa_as_filed;
+  const hybrid = S.cpa_plus_ca_itemize;
+  const conservative = S.conservative;
+  const mfsH = S.mfs_husband, mfsW = S.mfs_wife;
+
+  // headline
+  document.getElementById('cpa-actual').textContent = fmt(cpa.combined_owed);
+  document.getElementById('optimal-amt').textContent = fmt(hybrid.combined_amount_owed_positive);
+  document.getElementById('optimal-label').textContent = 'CPA federal position + CA itemized deduction';
+  const savings = cpa.combined_owed - hybrid.combined_amount_owed_positive;
+  document.getElementById('savings-amt').textContent = fmt(savings);
+
+  // scenario cards
+  const scenarios = [
+    {
+      name: 'CPA as filed',
+      amt: cpa.combined_owed,
+      sub: 'Federal aggressive self-rental + CA standard ded.',
+      klass: 'filed',
+      delta: 0,
+      bullets: [
+        '§1.469-2(f)(6) risk on $20,992 self-rental loss',
+        'CA reverses the loss — already an admission',
+        'CA standard ded leaves money on the table',
+      ]
+    },
+    {
+      name: 'Hybrid (CPA fed + CA itemize)',
+      amt: hybrid.combined_amount_owed_positive,
+      sub: 'Keep federal position, fix CA deduction',
+      klass: 'best',
+      delta: hybrid.combined_amount_owed_positive - cpa.combined_owed,
+      bullets: [
+        'CA itemize: full $25k mortgage interest + $16.5k prop tax',
+        'No new risk — only corrects CA oversight',
+        'Ask CPA to amend CA 540 before filing',
+      ]
+    },
+    {
+      name: 'Conservative (§280A fix)',
+      amt: conservative.combined_amount_owed_positive,
+      sub: 'Deny self-rental loss both fed + CA',
+      klass: '',
+      delta: conservative.combined_amount_owed_positive - cpa.combined_owed,
+      bullets: [
+        'Compliant with §1.469-2(f)(6) self-rental rule',
+        '$24,519 becomes suspended passive loss → future use',
+        'Eliminates IRS audit risk entirely',
+      ]
+    },
+    {
+      name: 'MFS alternative',
+      amt: S.mfs_combined,
+      sub: 'Each spouse files own return',
+      klass: '',
+      delta: S.mfs_combined - cpa.combined_owed,
+      bullets: [
+        'Worse by ~$15k due to bracket compression',
+        'Loses excess SS credit for wife',
+        'Not recommended',
+      ]
+    },
+  ];
+
+  document.getElementById('scenarios').innerHTML = scenarios.map(s => `
+    <div class="scenario-card ${s.klass}">
+      <h3>${s.name}</h3>
+      <div class="sub">${s.sub}</div>
+      <div class="amt bad">${fmt(s.amt)}</div>
+      ${s.delta ? `<div class="delta ${s.delta<0?'good':'bad'}">${s.delta>=0?'+':''}${fmt(s.delta)} vs CPA</div>` : '<div class="delta" style="color:var(--muted)">baseline</div>'}
+      <ul>${s.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+    </div>
+  `).join('');
+
+  // income chart
+  new Chart(document.getElementById('income-chart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Wages', 'LT cap gain', 'ST cap gain', 'Qualified div', 'Interest', 'Rental/K-1 loss'],
+      datasets: [{
+        data: [cpaAsFiled.wages, cpaAsFiled.lt_cap_gain, cpaAsFiled.st_cap_gain,
+               cpaAsFiled.qualified_dividends, cpaAsFiled.interest, -cpaAsFiled.rental_partnership_net_sched_1_line_5],
+        backgroundColor: ['#5eead4','#60a5fa','#a78bfa','#fbbf24','#34d399','#f87171'],
+        borderColor: '#0b1220', borderWidth: 2,
+      }],
+    },
+    options: { plugins: { legend: { labels: { color: '#e8edf6', font:{size:11} } } } },
+  });
+
+  // scenario chart
+  new Chart(document.getElementById('scenario-chart'), {
+    type: 'bar',
+    data: {
+      labels: ['Hybrid\n(best)', 'CPA\nas filed', 'CPA\n+ penalty', 'Conservative\n§280A', 'MFS\ncombined'],
+      datasets: [{
+        label: 'Total owed',
+        data: [hybrid.combined_amount_owed_positive, cpaAsFiled.combined_amount_owed_positive,
+               cpa.combined_owed, conservative.combined_amount_owed_positive, S.mfs_combined],
+        backgroundColor: ['#4ade80', '#fbbf24', '#f87171', '#60a5fa', '#a78bfa'],
+      }],
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color:'#94a3b8', font:{size:10} }, grid:{ color:'#1f2a44' } },
+        y: { ticks: { color:'#94a3b8', callback: v => '$'+(v/1000).toFixed(0)+'k' }, grid:{ color:'#1f2a44' } },
+      },
+    },
+  });
+
+  // red flags
+  document.getElementById('red-flags').innerHTML = S.red_flags.map(f => `
+    <div class="flag ${f.severity.toLowerCase()}">
+      <span class="chip ${f.severity.toLowerCase()}">${f.severity}</span>
+      ${f.issue}
+    </div>
+  `).join('');
+
+  // line by line
+  function renderPanel(id, r, title) {
+    const el = document.getElementById(id);
+    el.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+        <div>
+          <h3 style="color:var(--accent);margin:0 0 10px;font-size:14px">Federal 1040</h3>
+          <table>
+            <tr><td>Wages</td><td class="num">${fmt(r.wages)}</td></tr>
+            <tr><td>Ordinary dividends</td><td class="num">${fmt(r.ordinary_dividends)}</td></tr>
+            <tr><td>Qualified dividends (of above)</td><td class="num">${fmt(r.qualified_dividends)}</td></tr>
+            <tr><td>Taxable interest</td><td class="num">${fmt(r.interest)}</td></tr>
+            <tr><td>Short-term cap gain</td><td class="num">${fmt(r.st_cap_gain)}</td></tr>
+            <tr><td>Long-term cap gain</td><td class="num">${fmt(r.lt_cap_gain)}</td></tr>
+            <tr><td>Rental/partnership (Sch E)</td><td class="num">${fmt(r.rental_partnership_net_sched_1_line_5)}</td></tr>
+            <tr><td class="bold">AGI</td><td class="num bold">${fmt(r.agi)}</td></tr>
+            <tr><td>Deduction (${r.deduction_type||''})</td><td class="num">${fmt(r.deduction_used)}</td></tr>
+            <tr><td class="bold">Taxable income</td><td class="num bold">${fmt(r.taxable_income)}</td></tr>
+            <tr><td>Regular tax (ord + LTCG)</td><td class="num">${fmt(r.regular_tax)}</td></tr>
+            <tr><td>NIIT 3.8%</td><td class="num">${fmt(r.niit)}</td></tr>
+            <tr><td>Addl Medicare 0.9%</td><td class="num">${fmt(r.addl_medicare)}</td></tr>
+            <tr><td>CTC (phased out above $490k MFJ)</td><td class="num">${fmt(-(r.ctc||0))}</td></tr>
+            <tr><td>Child & dependent care credit</td><td class="num">${fmt(-(r.child_dep_care_credit||0))}</td></tr>
+            <tr><td>Foreign tax credit</td><td class="num">${fmt(-(r.foreign_tax_credit||0))}</td></tr>
+            <tr><td class="bold">Federal tax after credits</td><td class="num bold">${fmt(r.tax_after_credits)}</td></tr>
+            <tr><td>Federal withholding</td><td class="num">${fmt(-r.federal_withholding)}</td></tr>
+            <tr><td>Addl Medicare already withheld</td><td class="num">${fmt(-r.addl_medicare_already_withheld)}</td></tr>
+            <tr><td>Excess Soc Sec credit (3 employers)</td><td class="num">${fmt(-r.excess_ss_credit)}</td></tr>
+            <tr><td class="bold ${r.federal_refund_or_owed_positive_refund>=0?'good':'bad'}">
+              ${r.federal_refund_or_owed_positive_refund>=0?'Federal REFUND':'Federal OWED'}
+            </td>
+            <td class="num bold ${r.federal_refund_or_owed_positive_refund>=0?'good':'bad'}">
+              ${fmt(Math.abs(r.federal_refund_or_owed_positive_refund))}
+            </td></tr>
+            <tr><td>+ Underpayment penalty (Form 2210)</td><td class="num">${fmt(r.federal_underpayment_penalty)}</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3 style="color:var(--accent);margin:0 0 10px;font-size:14px">California 540</h3>
+          <table>
+            <tr><td>CA AGI (fed AGI ± adjustments)</td><td class="num">${fmt(r.ca_agi)}</td></tr>
+            <tr><td>CA deduction (${r.ca_deduction_type||''})</td><td class="num">${fmt(r.ca_deduction_used)}</td></tr>
+            <tr><td class="bold">CA taxable income</td><td class="num bold">${fmt(r.ca_taxable_income)}</td></tr>
+            <tr><td>CA regular tax</td><td class="num">${fmt(r.ca_regular_tax||r.ca_total_tax)}</td></tr>
+            <tr><td>CA Mental Health Svcs tax (1% > $1M)</td><td class="num">${fmt(r.ca_mhst_1pct||0)}</td></tr>
+            <tr><td class="bold">CA total tax</td><td class="num bold">${fmt(r.ca_total_tax)}</td></tr>
+            <tr><td>CA withholding</td><td class="num">${fmt(-r.ca_withholding)}</td></tr>
+            <tr><td class="bold ${r.ca_refund_or_owed_positive_refund>=0?'good':'bad'}">
+              ${r.ca_refund_or_owed_positive_refund>=0?'CA REFUND':'CA OWED'}
+            </td>
+            <td class="num bold ${r.ca_refund_or_owed_positive_refund>=0?'good':'bad'}">
+              ${fmt(Math.abs(r.ca_refund_or_owed_positive_refund))}
+            </td></tr>
+            <tr><td>+ CA underpayment penalty (FTB 5805)</td><td class="num">${fmt(r.ca_underpayment_penalty)}</td></tr>
+          </table>
+          <div style="margin-top:20px;padding:14px;background:var(--panel2);border-radius:8px;border:1px solid var(--border)">
+            <div class="row">
+              <span class="lbl">COMBINED TOTAL OWED</span>
+              <span class="val bigger bad">${fmt(r.combined_amount_owed_positive)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  renderPanel('p-cpa', cpaAsFiled);
+  renderPanel('p-hybrid', hybrid);
+  renderPanel('p-conservative', conservative);
+  // MFS as combined
+  const mfsCombined = {
+    scenario: 'mfs_combined', filing_status: 'MFS×2',
+    wages: mfsH.wages + mfsW.wages,
+    ordinary_dividends: mfsH.ordinary_dividends + mfsW.ordinary_dividends,
+    qualified_dividends: mfsH.qualified_dividends + mfsW.qualified_dividends,
+    interest: mfsH.interest + mfsW.interest,
+    st_cap_gain: mfsH.st_cap_gain + mfsW.st_cap_gain,
+    lt_cap_gain: mfsH.lt_cap_gain + mfsW.lt_cap_gain,
+    rental_partnership_net_sched_1_line_5: mfsH.rental_partnership_net_sched_1_line_5 + mfsW.rental_partnership_net_sched_1_line_5,
+    agi: mfsH.agi + mfsW.agi,
+    deduction_used: mfsH.deduction_used + mfsW.deduction_used,
+    deduction_type: mfsH.deduction_type,
+    taxable_income: mfsH.taxable_income + mfsW.taxable_income,
+    regular_tax: mfsH.regular_tax + mfsW.regular_tax,
+    niit: mfsH.niit + mfsW.niit,
+    addl_medicare: mfsH.addl_medicare + mfsW.addl_medicare,
+    ctc: mfsH.ctc + mfsW.ctc,
+    child_dep_care_credit: mfsH.child_dep_care_credit + mfsW.child_dep_care_credit,
+    foreign_tax_credit: mfsH.foreign_tax_credit + mfsW.foreign_tax_credit,
+    tax_after_credits: mfsH.tax_after_credits + mfsW.tax_after_credits,
+    federal_withholding: mfsH.federal_withholding + mfsW.federal_withholding,
+    addl_medicare_already_withheld: mfsH.addl_medicare_already_withheld + mfsW.addl_medicare_already_withheld,
+    excess_ss_credit: mfsH.excess_ss_credit + mfsW.excess_ss_credit,
+    federal_refund_or_owed_positive_refund: mfsH.federal_refund_or_owed_positive_refund + mfsW.federal_refund_or_owed_positive_refund,
+    federal_underpayment_penalty: 0,
+    ca_agi: mfsH.ca_agi + mfsW.ca_agi,
+    ca_deduction_used: mfsH.ca_deduction_used + mfsW.ca_deduction_used,
+    ca_deduction_type: mfsH.ca_deduction_type,
+    ca_taxable_income: mfsH.ca_taxable_income + mfsW.ca_taxable_income,
+    ca_total_tax: mfsH.ca_total_tax + mfsW.ca_total_tax,
+    ca_withholding: mfsH.ca_withholding + mfsW.ca_withholding,
+    ca_refund_or_owed_positive_refund: mfsH.ca_refund_or_owed_positive_refund + mfsW.ca_refund_or_owed_positive_refund,
+    ca_underpayment_penalty: 0,
+    combined_amount_owed_positive: S.mfs_combined,
+  };
+  renderPanel('p-mfs', mfsCombined);
+
+  // tabs
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.target).classList.remove('hidden');
+  }));
+
+  // estimated payments warning
+  const ep = S.no_estimated_payments_warning;
+  document.getElementById('est-payments').innerHTML = `
+    <div class="flag medium">
+      <b>Safe harbor not met:</b> ${ep.safe_harbor_2025}
+    </div>
+    <div class="flag low">
+      <b>2026 recommendation:</b> ${ep.recommendation_2026}
+    </div>
+  `;
+});
+</script>
+</body>
+</html>
